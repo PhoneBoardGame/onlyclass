@@ -371,8 +371,12 @@ function revealView() {
   return '<div class="card" style="text-align:center;padding:24px"><div class="sub">최종 감염자 수</div><div style="font-size:84px;font-weight:700;line-height:1;color:' + (n >= r.line ? 'var(--or)' : 'var(--ink)') + '">' + n + '<span style="font-size:24px;color:var(--mut)"> / ' + r.n + '명</span></div><div class="sub" style="margin-top:6px">기준 ' + r.line + '명</div>' +
     (done ? (r.infWin ? '<div class="big" style="color:var(--or);margin-top:12px">감염 확산! 🦠</div><div class="sub">곧 모두의 동선이 공개되고, 최초 감염자를 찾는 투표가 시작돼요.</div>' : '<div class="big" style="color:var(--ok);margin-top:12px">방역 성공! 시민팀 승리 🎉</div><div class="sub">곧 최초 감염자가 공개돼요.</div>') : '') + '</div>';
 }
+function annStrip() {
+  const h = V.annHist || {}, box = (lab, n, hi) => '<div style="flex:1;min-width:64px;text-align:center;padding:8px 4px;border-radius:12px;background:' + (hi ? 'var(--ink);color:var(--bg)' : 'var(--soft)') + '"><div style="font-size:12px;opacity:.75">' + lab + '</div><div style="font-size:20px;font-weight:700">' + (h[lab] == null && !hi ? '–' : (hi ? V.inf : h[lab]) + '명') + '</div></div>';
+  return '<div style="display:flex;gap:6px;margin-top:8px">' + [1,3,5].map((r) => box(r, null, false).replace('>' + r + '<', '>' + r + 'R 시작<')).join('') + box('최종', null, true) + '</div>';
+}
 function moveTable() {
-  const cell = (s) => { const f = s.endsWith('*'), id = f ? s.slice(0, -1) : s; return '<td style="text-align:center;padding:4px;' + (RISKY.includes(id) ? 'background:var(--multi);' : '') + '">' + (id ? PL[id] + (f ? '·격' : '') : '–') + '</td>'; };
+  const cell = (s) => { const f = s.endsWith('*'), id = f ? s.slice(0, -1) : s; return '<td style="text-align:center;padding:4px;white-space:nowrap;' + (RISKY.includes(id) ? 'background:var(--multi);' : '') + '">' + (id ? PL[id] + (f ? '·격' : '') : '–') + '</td>'; };
   return '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left">학생</th>' + [1,2,3,4,5,6].map((r) => '<th>' + r + 'R</th>').join('') + '</tr></thead><tbody>' +
     V.moves.map((m) => '<tr style="border-top:1px solid var(--line);' + (m.me ? 'font-weight:700;' : '') + '"><td style="padding:4px;white-space:nowrap">' + m.no + ' ' + esc(m.name) + (m.pos ? ' <span class="tag">양성</span>' : '') + '</td>' + m.pl.map(cell).join('') + '</tr>').join('') + '</tbody></table></div>';
 }
@@ -381,7 +385,7 @@ function voteView() {
   return '<div class="card"><h2>🕵️ 감염자 ' + V.inf + '명! 최초 감염자는 누구?</h2><div class="sub" style="margin-bottom:8px">최초 감염자라고 생각하는 친구 한 명을 고르세요. 표를 가장 많이 받은 ' + V.nCar + '명 중에 최초 감염자가 있으면 시민팀 승리예요.' + (V.me.role === 'carrier' ? ' <b>당신은 최초 감염자예요. 들키지 않게 다른 친구에게 투표하세요!</b>' : '') + '</div>' +
     '<div class="seats">' + V.all.map((p) => '<button class="' + (V.myVote === p.i ? 'sel' : '') + '" data-vote="' + p.i + '" title="' + esc(p.name) + '">' + p.no + '</button>').join('') + '</div>' +
     '<div class="note" style="margin-top:10px">' + (sel ? '✅ 내 투표: ' + sel.no + '번 ' + esc(sel.name) + ' · 시간이 끝나기 전까지 바꿀 수 있어요' : '아직 투표하지 않았어요') + '</div></div>' +
-    '<div class="card"><b>🗺️ 모두의 라운드별 동선</b><div class="sub" style="margin:4px 0 8px">주황 칸은 다중이용시설, ·격은 강제 자가격리예요.</div>' + moveTable() + '</div>';
+    '<div class="card"><b>📊 감염자 수 공개 기록</b>' + annStrip() + '</div>' + '<div class="card"><b>🗺️ 모두의 라운드별 동선</b><div class="sub" style="margin:4px 0 8px">주황 칸은 다중이용시설, ·격은 강제 자가격리예요.</div>' + moveTable() + '</div>';
 }
 function resultView() {
   const r = V.res, m = V.me;

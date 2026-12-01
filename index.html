@@ -279,7 +279,7 @@ function startRound(r) {
   const nc = shuffle(G.P.filter((p) => p.csym === 0 && p.imm !== 'super')).slice(0, settings.colds);
   nc.forEach((p) => { p.cOrder = shuffle(['기침','오한','고열']); p.csym = 1; });
   if (nc.length) addLog('새 감기 환자: ' + nc.map((p) => p.no + '번').join(', '), true);
-  if (r === 1 || r === 3 || r === 5) { G.announced = G.P.filter((p) => p.dis).length; addLog('감염자 수 공개: ' + G.announced + '명', false); }
+  if (r === 1 || r === 3 || r === 5) { G.announced = G.P.filter((p) => p.dis).length; (G.annHist = G.annHist || {})[r] = G.announced; addLog('감염자 수 공개: ' + G.announced + '명', false); }
   const visNow = new Set(G.P.filter(isVis).map((p) => p.i));
   G.visHist.push(visNow);
   if (r >= 3) {
@@ -804,7 +804,7 @@ function studentView(no) {
   }
   if (ph === 'final') { v.pen = (p.sch1 ? 0 : 10) + (p.sch2 ? 0 : 10); v.mafia = settings.mafia; }
   if (ph === 'reveal') v.rev = {inf:G.inf, line:carrierLine(), n:G.P.length, infWin:G.infWin};
-  if (ph === 'vote') { v.inf = G.inf; v.moves = G.P.map((b) => ({no:b.no, name:b.name, me:b === p, pos:b.confirmed && b.dis, pl:[1,2,3,4,5,6].map((r) => { const h = b.hist.find((x) => x.r === r); return h ? h.place + (h.forced ? '*' : '') : ''; })})); }
+  if (ph === 'vote') { v.inf = G.inf; v.annHist = G.annHist || {}; v.moves = G.P.map((b) => ({no:b.no, name:b.name, me:b === p, pos:b.confirmed && b.dis, pl:[1,2,3,4,5,6].map((r) => { const h = b.hist.find((x) => x.r === r); return h ? h.place + (h.forced ? '*' : '') : ''; })})); }
   if (ph === 'vote') { v.myVote = G.votes[p.i] != null ? G.votes[p.i] : null; v.all = G.P.filter((b) => b !== p).map((b) => ({i:b.i, no:b.no, name:b.name})); v.nCar = G.P.filter((x) => x.role === 'carrier').length; }
   if (ph === 'result') {
     const ranked = G.P.slice().sort((a, b) => b.final - a.final);
@@ -922,6 +922,10 @@ function moveTable(forTeacher) {
   return '<div style="overflow-x:auto"><table style="font-size:' + (forTeacher ? 13 : 12) + 'px"><thead><tr><th>학생</th>' + [1,2,3,4,5,6].map((r) => '<th style="text-align:center">' + r + 'R</th>').join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
 
+function annStrip(h, fin) {
+  const box = (lab, n, hi) => '<div style="flex:1;min-width:70px;text-align:center;padding:8px 6px;border-radius:12px;background:' + (hi ? 'var(--ink);color:var(--bg)' : 'var(--soft)') + '"><div style="font-size:12px;opacity:.75">' + lab + '</div><div style="font-size:22px;font-weight:700">' + (n == null ? '–' : n + '명') + '</div></div>';
+  return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">' + [1,3,5].map((r) => box(r + 'R 시작', h[r], false)).join('') + box('최종', fin, true) + '</div>';
+}
 // ===== 마피아 모드: 7라운드 뒤 투표로 최초 감염자 찾기 =====
 function aiVoteFor(p) {
   const pool = G.P.filter((b) => b !== p && !(p.role === 'carrier' && b.role === 'carrier'));
@@ -953,7 +957,7 @@ function viewVote() {
     '<div class="row" style="margin-top:12px"><b>투표 완료 ' + done + ' / ' + n + '명</b></div><div class="bar"><div style="width:' + Math.round(done / n * 100) + '%"></div></div>' +
     (tv ? '<div class="card" style="background:var(--warnSoft);border:0"><b>교사만 보는 중간 집계</b>' + (top.map((i) => '<div class="row"><span>' + G.P[i].no + '번 ' + esc(G.P[i].name) + (G.P[i].role === 'carrier' ? ' (최초 감염자)' : '') + '</span><b>' + tally[i] + '표</b></div>').join('') || '<div class="sub">아직 없어요</div>') + '</div>' : '') +
     '<button class="pri" data-act="next" style="margin-top:14px;width:100%">투표 마감하고 결과 공개</button></div>' +
-    '<div class="card" style="margin-top:14px"><h2>🗺️ 모두의 라운드별 동선</h2><div class="sub" style="margin-bottom:8px">주황 칸은 다중이용시설, ·격은 강제 자가격리예요. 감염 경로를 추리해 보세요.</div>' + moveTable(true) + '</div>' + legend();
+    '<div class="card" style="margin-top:14px"><h2>🗺️ 모두의 라운드별 동선</h2>' + annStrip(G.annHist || {}, G.inf) + '<div class="sub" style="margin-bottom:8px">주황 칸은 다중이용시설, ·격은 강제 자가격리예요. 감염 경로를 추리해 보세요.</div>' + moveTable(true) + '</div>' + legend();
 }
 
 // ===== 최초 감염자 예상 승률 (AI끼리 모의 진행) =====
