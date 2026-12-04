@@ -216,7 +216,7 @@ try { customNames = JSON.parse(localStorage.getItem('vg_names') || 'null'); } ca
 const nameOf = (i) => (customNames && customNames[i] && String(customNames[i]).trim()) || NAMES[i];
 let G = null, tutPage = 0, tutOpen = null, peek = null, paused = false, lastSig = '';
 
-function newGame() {
+function newGame() { mapR = 0;
   G = {P:[], phase:'lobby', round:0, t:0, dur:0, log:[], chain:[], locHist:[], visHist:[], trace:[], pendPCR:null, pendPol:null, closed:null, closeInfo:null, announced:null, curve:[], pcrShow:null, polShow:null, ev:[], contacts:{}, noms:[], startDis:null, startCold:null, loc:{}, done:false, pairs:new Set(), acc:[], reqs:[], reqId:0, aiResp:[]};
   addLog('새 게임 준비 · QR로 입장하세요', false); dirty = true;
 }
@@ -384,9 +384,9 @@ function settle() {
     }
     if (p.csym > 0) { if (p.csym >= 3) p.csym = 0; else if (l === HOME) p.csym--; else if (l !== HOSP) p.csym++; if (p.csym === 0) p.cOrder = shuffle(['기침','오한','고열']); }
     if (l === HOSP) { if (p.role === 'carrier') { p.csym = 0; if (p.dsym > 1) { p.dsym = 1; addLog(p.no + '번 최초 감염자 병원: 증상이 감기 수준으로 완화 (병원체는 그대로)', true); } }
-      if (p.role !== 'carrier') { if (p.dis) addLog(p.no + '번 병원 치료로 완치', true); p.dis = false; p.latent = false; p.dsym = 0; p.csym = 0; p.confirmed = false; }
+      if (p.role !== 'carrier') { if (p.dis) { addLog(p.no + '번 ' + p.name + ' 병원 치료로 완치', true); (G.cured = G.cured || []).push({r, i:p.i}); } p.dis = false; p.latent = false; p.dsym = 0; p.csym = 0; p.confirmed = false; }
       if (p.role === 'researcher') p.vaccine++; return; }
-    if (newDis.has(p.i)) { const s = newDis.get(p.i); p.dis = true; p.latent = true; p.dsym = 0; p.by = s.from; G.chain.push({r, from:s.from, to:p.i, place:s.place}); addLog(G.P[s.from].no + '번 → ' + p.no + '번 감염 (' + PL[s.place] + ')', true); }
+    if (newDis.has(p.i)) { const s = newDis.get(p.i); p.dis = true; p.latent = true; p.dsym = 0; p.by = s.from; G.chain.push({r, from:s.from, to:p.i, place:s.place}); addLog(G.P[s.from].no + '번 ' + G.P[s.from].name + ' → ' + p.no + '번 ' + p.name + ' 감염 (' + PL[s.place] + ')', true); }
     if (newCold.has(p.i) && p.csym === 0) p.csym = 1;
   });
   G.P.forEach((p) => { if (p.vaccPend) { p.vacc = true; p.vaccPend = false; } });
@@ -571,9 +571,10 @@ function viewResult() {
     '<div class="card"><h2>라운드별 감염자 수</h2><div class="curve">' + G.curve.map((c, i) => '<div><b style="color:var(--ink)">' + c + '</b><i style="height:' + Math.round(c/maxC*100) + '%"></i>' + (i+1) + 'R</div>').join('') + '</div><div class="sub">각 라운드가 끝났을 때의 감염자 수 (잠복기 포함)</div></div></div>' +
     '<div class="cols" style="margin-top:14px"><div class="card"><h2>점수 순위</h2><div style="overflow-x:auto"><table><thead><tr><th>순위</th><th>학생</th><th class="r">점수</th><th class="r">감점</th><th>결과</th></tr></thead><tbody>' +
     ranked.map((p, i) => '<tr><td>' + (i+1) + '</td><td><button class="chip" data-peek="' + p.i + '">' + p.no + ' ' + esc(p.name) + '</button></td><td class="r">' + p.final + '</td><td class="r">' + (p.pen ? '−' + p.pen : '') + '</td><td>' + tag(p) + '</td></tr>').join('') + '</tbody></table></div></div>' +
-    '<div class="card"><h2>감염 경로 · 역학조사 결과</h2><div class="sub" style="margin-bottom:8px">최초 감염자: ' + carriers.map((p) => p.no + '번').join(', ') + '</div>' +
-    (Object.keys(byR).map((r) => '<div class="row" style="align-items:flex-start"><b style="width:36px">' + r + 'R</b><div class="chips" style="flex:1">' + byR[r].map((c) => '<span class="chip">' + G.P[c.from].no + ' → ' + G.P[c.to].no + ' · ' + PL[c.place] + '</span>').join('') + '</div></div>').join('') || '<div class="sub">전파가 일어나지 않았어요</div>') +
-    '</div></div>';
+    '<div class="card"><h2>감염 경로 · 역학조사 결과</h2><div class="sub" style="margin-bottom:8px">최초 감염자: ' + carriers.map((p) => p.no + '번 ' + esc(p.name)).join(', ') + '</div>' +
+    (Object.keys(byR).map((r) => '<div class="row" style="align-items:flex-start"><b style="width:36px">' + r + 'R</b><div class="chips" style="flex:1">' + byR[r].map((c) => '<span class="chip">' + G.P[c.from].no + ' ' + esc(G.P[c.from].name) + ' → ' + G.P[c.to].no + ' ' + esc(G.P[c.to].name) + ' · ' + PL[c.place] + '</span>').join('') + '</div></div>').join('') || '<div class="sub">전파가 일어나지 않았어요</div>') +
+    '</div></div>' +
+    '<div class="card" style="margin-top:14px"><h2>🕸️ 감염 경로 마인드맵</h2><div class="sub" style="margin-bottom:8px">가운데가 최초 감염자예요. 라운드를 누르면 그 라운드에 감염된 사람(빨강)과 병원에서 치료된 사람(파랑)이 강조돼요.</div><div id="imap">' + infMap() + '</div></div>';
 }
 
 function legend() {
@@ -926,6 +927,52 @@ function annStrip(h, fin) {
   const box = (lab, n, hi) => '<div style="flex:1;min-width:70px;text-align:center;padding:8px 6px;border-radius:12px;background:' + (hi ? 'var(--ink);color:var(--bg)' : 'var(--soft)') + '"><div style="font-size:12px;opacity:.75">' + lab + '</div><div style="font-size:22px;font-weight:700">' + (n == null ? '–' : n + '명') + '</div></div>';
   return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">' + [1,3,5].map((r) => box(r + 'R 시작', h[r], false)).join('') + box('최종', fin, true) + '</div>';
 }
+// ===== 감염 경로 마인드맵
+var mapR = 0;
+function infMap() {
+  const P = G.P, ch = G.chain, cured = G.cured || [];
+  const nm = (p) => p.no + ' ' + p.name;
+  const roots = P.filter((p) => p.role === 'carrier').map((p) => p.i);
+  const parent = {}; ch.forEach((c) => { if (parent[c.to] == null && !roots.includes(c.to)) parent[c.to] = c.from; });
+  const nodes = [...new Set([...roots, ...ch.map((c) => c.to)])];
+  const kids = {}; nodes.forEach((i) => kids[i] = []); Object.keys(parent).forEach((k) => kids[parent[k]].push(+k));
+  const depth = {}, leaves = {};
+  const walk = (i, d) => { depth[i] = d; leaves[i] = kids[i].length ? kids[i].reduce((s, k) => s + walk(k, d + 1), 0) : 1; return leaves[i]; };
+  roots.forEach((r) => walk(r, roots.length > 1 ? 1 : 0));
+  const maxD = Math.max(1, ...Object.values(depth)), step = 135;
+  const pos = {}, total = roots.reduce((s, r) => s + leaves[r], 0) || 1;
+  const place = (i, a0, a1) => { const a = (a0 + a1) / 2, rr = depth[i] * step; pos[i] = [Math.cos(a) * rr * 1.35, Math.sin(a) * rr];
+    let s = a0; kids[i].forEach((k) => { const w = (a1 - a0) * leaves[k] / leaves[i]; place(k, s, s + w); s += w; }); };
+  let s = -Math.PI / 2; roots.forEach((r) => { const w = 2 * Math.PI * leaves[r] / total; place(r, s, s + w); s += w; });
+  const R = mapR;
+  const infR = (i) => ch.filter((c) => c.to === i).map((c) => c.r), curR = (i) => cured.filter((c) => c.i === i).map((c) => c.r);
+  const sickAt = (i, r) => { if (roots.includes(i)) return true; const ev = [...infR(i).filter((x) => x <= r).map((x) => [x, 1]), ...curR(i).filter((x) => x <= r).map((x) => [x, 0])].sort((a, b) => a[0] - b[0] || a[1] - b[1]); return ev.length ? ev[ev.length - 1][1] === 1 : false; };
+  const RED = 'light-dark(#DC2626,#FF6B6B)', BLUE = 'var(--blue)';
+  let svg = '';
+  ch.forEach((c) => { const a = pos[c.from], b = pos[c.to]; if (!a || !b) return;
+    const hot = R && c.r === R, fut = R && c.r > R, tree = parent[c.to] === c.from;
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    svg += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + (hot ? RED : 'var(--mut)') + '" stroke-width="' + (hot ? 4 : 1.5) + '" opacity="' + (fut ? 0.12 : hot ? 1 : 0.55) + '"' + (tree ? '' : ' stroke-dasharray="5 4"') + '/>' +
+      (fut ? '' : '<text x="' + mx + '" y="' + (my + 4) + '" font-size="12" text-anchor="middle" stroke="var(--card)" stroke-width="5" paint-order="stroke" fill="' + (hot ? RED : 'var(--mut)') + '" font-weight="700">' + c.r + 'R·' + PL[c.place] + '</text>'); });
+  nodes.forEach((i) => { const p = P[i], [x, y] = pos[i], lab = nm(p), w = Math.max(56, lab.length * 13 + 16), car = roots.includes(i);
+    const first = car ? 0 : Math.min(...infR(i)), fut = R && first > R;
+    const hotI = R && infR(i).includes(R), hotC = R && curR(i).includes(R);
+    const sick = sickAt(i, R || 99), everCured = curR(i).length > 0;
+    const stroke = hotI ? RED : hotC ? BLUE : (!R && everCured && !sick) ? BLUE : car ? 'var(--or)' : 'var(--line)';
+    const sw = hotI || hotC ? 4 : car ? 3 : (!R && everCured && !sick) ? 2.5 : 1.5;
+    const fill = car ? 'var(--orSoft)' : sick ? 'var(--warnSoft)' : 'var(--card)';
+    svg += '<g opacity="' + (fut ? 0.25 : 1) + '"><rect x="' + (x - w / 2) + '" y="' + (y - 17) + '" width="' + w + '" height="34" rx="17" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"' + (fut ? ' stroke-dasharray="4 3"' : '') + '/>' +
+      '<text x="' + x + '" y="' + (y + 5) + '" font-size="14" text-anchor="middle" fill="var(--ink)" font-weight="' + (car ? 800 : 600) + '">' + (car ? '🦠 ' : '') + esc(lab) + '</text></g>'; });
+  const xs = nodes.map((i) => pos[i][0]), ys = nodes.map((i) => pos[i][1]);
+  const hx = Math.max(200, ...xs.map(Math.abs)) + 90, hy = Math.max(120, ...ys.map(Math.abs)) + 40, x0 = -hx, x1 = hx, y0 = -hy, y1 = hy;
+  const btns = [0, 1, 2, 3, 4, 5, 6].map((r) => '<button data-mapr="' + r + '" class="' + (r === R ? 'pri' : '') + '" style="min-height:36px;padding:0 12px">' + (r ? r + 'R' : '전체') + '</button>').join('');
+  const nInf = R ? ch.filter((c) => c.r === R).length : ch.length, nCur = R ? cured.filter((c) => c.r === R).length : cured.length;
+  return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">' + btns + '<span class="sub" style="margin-left:auto">' + (R ? R + '라운드' : '전체') + ' · 새 감염 ' + nInf + '건 · 병원 치료 ' + nCur + '명</span></div>' +
+    '<div class="lg" style="margin:8px 0"><span class="chip" style="border-color:' + RED + ';border-width:3px">이 라운드에 감염</span><span class="chip" style="border-color:' + BLUE + ';border-width:3px">병원에서 치료</span><span class="chip" style="background:var(--warnSoft)">감염 상태</span><span class="chip" style="opacity:.4;border-style:dashed;border-color:var(--mut)">아직 감염 전</span><span class="sub">점선 = 다시 감염된 경로</span></div>' +
+    (nodes.length ? '<svg viewBox="' + x0 + ' ' + y0 + ' ' + (x1 - x0) + ' ' + (y1 - y0) + '" style="width:100%;max-height:720px;display:block" role="img" aria-label="감염 경로 마인드맵">' + svg + '</svg>' : '<div class="sub">전파가 일어나지 않았어요</div>');
+}
+document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-mapr]'); if (!b || !G) return; mapR = +b.dataset.mapr; const el = $('imap'); if (el) el.innerHTML = infMap(); });
+
 // ===== 마피아 모드: 7라운드 뒤 투표로 최초 감염자 찾기 =====
 function aiVoteFor(p) {
   const pool = G.P.filter((b) => b !== p && !(p.role === 'carrier' && b.role === 'carrier'));
@@ -1005,7 +1052,7 @@ function recordText() {
   L.push('역할: ' + ['carrier','researcher','tester','police','officer'].map((r) => ROLE[r] + ' ' + (G.P.filter((p) => p.role === r).map((p) => p.no + '번').join('·') || '없음')).join(' / ') +
     ' / 슈퍼 면역자 ' + (G.P.filter((p) => p.imm === 'super').map((p) => p.no + '번').join('·') || '없음') + ' / 항체 보유자 ' + (G.P.filter((p) => p.imm === 'anti').map((p) => p.no + '번').join('·') || '없음'));
   L.push('방역관 폐쇄: ' + (G.closed ? PL[G.closed] : '없음'));
-  L.push('감염 경로: ' + (G.chain.map((c) => c.r + 'R ' + G.P[c.from].no + '→' + G.P[c.to].no + '(' + PL[c.place] + ')').join(', ') || '없음'));
+  L.push('감염 경로: ' + (G.chain.map((c) => c.r + 'R ' + G.P[c.from].no + G.P[c.from].name + '→' + G.P[c.to].no + G.P[c.to].name + '(' + PL[c.place] + ')').join(', ') || '없음'));
   L.push('점수 순위:');
   G.P.slice().sort((a, b) => b.final - a.final).forEach((p, i) => L.push((i + 1) + '. ' + p.no + '번 ' + p.name + ' ' + p.final + '점' + (p.pen ? ' (감점 −' + p.pen + ')' : '') + ' · ' + ROLE[p.role] + (p.dis ? ' · 감염' : '')));
   return L.join('\n');
